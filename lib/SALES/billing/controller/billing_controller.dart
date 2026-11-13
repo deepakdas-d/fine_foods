@@ -877,30 +877,56 @@ class BillingController extends GetxController {
       }
 
       // --- Time-Bucket Aggregations for Sales Growth ---
-      // Since this is the inventory billing controller, it naturally filters out quick bills.
       final now = DateTime.now();
       final dayKey = DateFormat('yyyy-MM-dd').format(now);
       final monthKey = DateFormat('yyyy-MM').format(now);
       final yearKey = DateFormat('yyyy').format(now);
 
-      final Map<String, dynamic> salesIncrements = {};
+      final Map<String, int> aggregatedQty = {};
+      final Map<String, String> aggregatedNames = {};
+
       for (var entry in selectedProducts.entries) {
         final product = getProductById(entry.key);
-        salesIncrements[entry.key] = {
-          'qty': FieldValue.increment(entry.value),
-          'name': product?.name ?? 'Item',
-        };
+        final itemName = (product?.name ?? 'Item').trim();
+        final String statKey;
+        if (entry.key.startsWith('quick_')) {
+          final normalized = itemName
+              .toLowerCase()
+              .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+              .replaceAll(RegExp(r'^_+|_+$'), '');
+          statKey = 'quick_${normalized.isEmpty ? 'item' : normalized}';
+        } else {
+          statKey = entry.key;
+        }
+        aggregatedQty[statKey] = (aggregatedQty[statKey] ?? 0) + entry.value;
+        aggregatedNames[statKey] = itemName;
       }
 
-      batch.set(_firestore.collection('sales_stats').doc('daily_$dayKey'), salesIncrements, SetOptions(merge: true));
-      batch.set(_firestore.collection('sales_stats').doc('monthly_$monthKey'), salesIncrements, SetOptions(merge: true));
-      batch.set(_firestore.collection('sales_stats').doc('yearly_$yearKey'), salesIncrements, SetOptions(merge: true));
-      batch.set(_firestore.collection('sales_stats').doc('all_time'), salesIncrements, SetOptions(merge: true));
+      final Map<String, dynamic> salesIncrements = {
+        for (final statKey in aggregatedQty.keys)
+          statKey: {
+            'qty': FieldValue.increment(aggregatedQty[statKey]!),
+            'name': aggregatedNames[statKey]!,
+          },
+      };
       // -----------------------------------------------
 
       developer.log('[createBill] Committing Firestore batch write...');
       await batch.commit();
       developer.log('[createBill] Batch write committed successfully!');
+
+      // Update sales_stats outside the critical invoice batch with automatic overflow fallback
+      if (salesIncrements.isNotEmpty) {
+        await _updateSalesStatsSafely(
+          salesIncrements: salesIncrements,
+          bucketKeys: [
+            'daily_$dayKey',
+            'monthly_$monthKey',
+            'yearly_$yearKey',
+            'all_time',
+          ],
+        );
+      }
 
       // Notify admin screens (Stocks & Inventory) to refresh their stock caches
       if (Get.isRegistered<StockAvailabilityController>()) {
@@ -940,6 +966,37 @@ class BillingController extends GetxController {
       return null;
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  /// Updates sales_stats buckets outside the primary bill batch.
+  /// If a bucket document has reached Firestore's 40,000 index-entry limit
+  /// (e.g. yearly_2026), it automatically overflows into `<bucketKey>_v2`.
+  Future<void> _updateSalesStatsSafely({
+    required Map<String, dynamic> salesIncrements,
+    required List<String> bucketKeys,
+  }) async {
+    for (final bucketKey in bucketKeys) {
+      try {
+        await _firestore
+            .collection('sales_stats')
+            .doc(bucketKey)
+            .set(salesIncrements, SetOptions(merge: true));
+      } catch (e) {
+        developer.log(
+          '[createBill] Primary sales_stats/$bucketKey full or failed ($e). Writing to ${bucketKey}_v2...',
+        );
+        try {
+          await _firestore
+              .collection('sales_stats')
+              .doc('${bucketKey}_v2')
+              .set(salesIncrements, SetOptions(merge: true));
+        } catch (e2) {
+          developer.log(
+            '[createBill] Fallback sales_stats/${bucketKey}_v2 failed (non-fatal): $e2',
+          );
+        }
+      }
     }
   }
 

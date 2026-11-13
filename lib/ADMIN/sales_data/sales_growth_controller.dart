@@ -62,22 +62,37 @@ class SalesGrowthController extends GetxController {
           break;
       }
 
-      // 2️⃣ Fetch the single stats document
-      final statsDoc = await _firestore.collection('sales_stats').doc(docKey).get();
+      // 2️⃣ Fetch primary + overflow (_v2) stats documents
+      final results = await Future.wait([
+        _firestore.collection('sales_stats').doc(docKey).get(),
+        _firestore.collection('sales_stats').doc('${docKey}_v2').get(),
+      ]);
       final Map<String, int> soldQtyById = {};
       final Map<String, String> bucketNameById = {};
-      
-      if (statsDoc.exists && statsDoc.data() != null) {
-        final data = statsDoc.data()!;
-        data.forEach((key, value) {
-          if (value is Map) {
-            soldQtyById[key] = ((value['qty'] ?? 0) as num).toInt();
-            bucketNameById[key] = value['name']?.toString() ?? 'Unknown';
-          } else {
-            // Fallback just in case there's old data
-            soldQtyById[key] = (value as num).toInt();
-          }
-        });
+
+      for (final statsDoc in results) {
+        if (statsDoc.exists && statsDoc.data() != null) {
+          final data = statsDoc.data()!;
+          data.forEach((key, value) {
+            if (value is Map) {
+              final rawName = (value['name']?.toString() ?? 'Unknown').trim();
+              final qty = ((value['qty'] ?? 0) as num).toInt();
+              // Group legacy timestamp-based quick_<digits> keys by normalized item name
+              String effectiveKey = key;
+              if (key.startsWith('quick_')) {
+                final normalized = rawName
+                    .toLowerCase()
+                    .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+                    .replaceAll(RegExp(r'^_+|_+$'), '');
+                effectiveKey = 'quick_${normalized.isEmpty ? 'item' : normalized}';
+              }
+              soldQtyById[effectiveKey] = (soldQtyById[effectiveKey] ?? 0) + qty;
+              bucketNameById[effectiveKey] = rawName;
+            } else if (value is num) {
+              soldQtyById[key] = (soldQtyById[key] ?? 0) + value.toInt();
+            }
+          });
+        }
       }
 
       // 3️⃣ Fetch current product details from products collection
