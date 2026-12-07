@@ -15,12 +15,14 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'dart:developer' as developer;
 import 'package:fine_foods/appcolor.dart';
+import 'package:fine_foods/services/app_settings_controller.dart';
 import 'package:printing/printing.dart';
 import 'package:shimmer/shimmer.dart';
 
 class BillingScreen extends StatelessWidget {
   final controller = Get.put(BillingController());
   final controllerlist = Get.put(BillListController());
+  final AppSettingsController appSettings = Get.find<AppSettingsController>();
 
   BillingScreen({super.key});
 
@@ -53,10 +55,14 @@ class BillingScreen extends StatelessWidget {
     ),
     foregroundColor: AppColor.textPrimary,
     actions: [
-      IconButton(
-        onPressed: () => _showAddQuickItemDialog(context),
-        icon: const Icon(Icons.flash_on, color: AppColor.primary),
-        tooltip: 'Add Quick Item',
+      Obx(
+        () => appSettings.isQuickBillEnabled.value
+            ? IconButton(
+                onPressed: () => _showAddQuickItemDialog(context),
+                icon: const Icon(Icons.flash_on, color: AppColor.primary),
+                tooltip: 'Add Quick Item',
+              )
+            : const SizedBox.shrink(),
       ),
       Obx(
         () => Stack(
@@ -188,33 +194,40 @@ class BillingScreen extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 20),
-                    Center(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _showAddQuickItemDialog(
-                          context,
-                          initialName: query,
-                        ),
-                        icon: const Icon(Icons.flash_on, size: 20),
-                        label: Text(
-                          query.isNotEmpty
-                              ? 'Add "$query" as Quick Item'
-                              : 'Add Quick / Custom Item',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColor.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 14,
+                    Obx(() {
+                      if (!appSettings.isQuickBillEnabled.value) {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: Center(
+                          child: ElevatedButton.icon(
+                            onPressed: () => _showAddQuickItemDialog(
+                              context,
+                              initialName: query,
+                            ),
+                            icon: const Icon(Icons.flash_on, size: 20),
+                            label: Text(
+                              query.isNotEmpty
+                                  ? 'Add "$query" as Quick Item'
+                                  : 'Add Quick / Custom Item',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColor.primary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 14,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    }),
                   ],
                 ),
               );
@@ -417,23 +430,33 @@ class BillingScreen extends StatelessWidget {
           }
           return const SizedBox.shrink();
         }),
-        const SizedBox(width: 12),
-        ElevatedButton.icon(
-          onPressed: () => _showAddQuickItemDialog(
-            context,
-            initialName: controller.searchQuery.value.trim(),
-          ),
-          icon: const Icon(Icons.flash_on, size: 18),
-          label: const Text('+ Quick Item'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColor.primary,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+        Obx(() {
+          if (!appSettings.isQuickBillEnabled.value) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: ElevatedButton.icon(
+              onPressed: () => _showAddQuickItemDialog(
+                context,
+                initialName: controller.searchQuery.value.trim(),
+              ),
+              icon: const Icon(Icons.flash_on, size: 18),
+              label: const Text('+ Quick Item'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColor.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        }),
       ],
     ),
   );
@@ -441,7 +464,8 @@ class BillingScreen extends StatelessWidget {
   Widget _buildProductCard(Product product) => Obx(() {
     final isSelected = controller.getSelectedQuantity(product) > 0;
     final availableStock = controller.getAvailableStock(product);
-    final isOutOfStock = availableStock <= 0;
+    final isUnlimited = product.isUnlimitedStock;
+    final isOutOfStock = !isUnlimited && availableStock <= 0;
     final quantity = controller.getSelectedQuantity(product);
     final queuedQty = controller.getQueuedQuantity(product.id);
 
@@ -513,29 +537,35 @@ class BillingScreen extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: isOutOfStock
-                          ? Colors.red.withValues(alpha: 0.1)
-                          : (queuedQty > 0
-                                ? Colors.orange.withValues(alpha: 0.15)
-                                : Colors.green.withValues(alpha: 0.1)),
+                      color: isUnlimited
+                          ? AppColor.primary.withValues(alpha: 0.14)
+                          : (isOutOfStock
+                                ? Colors.red.withValues(alpha: 0.1)
+                                : (queuedQty > 0
+                                      ? Colors.orange.withValues(alpha: 0.15)
+                                      : Colors.green.withValues(alpha: 0.1))),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      isOutOfStock
-                          ? (queuedQty > 0
-                                ? 'Out of Stock ($queuedQty on hold)'
-                                : 'Out of Stock')
-                          : (queuedQty > 0
-                                ? 'Stock: $availableStock ($queuedQty held)'
-                                : 'Stock: $availableStock'),
+                      isUnlimited
+                          ? '∞ Unlimited'
+                          : (isOutOfStock
+                                ? (queuedQty > 0
+                                      ? 'Out of Stock ($queuedQty on hold)'
+                                      : 'Out of Stock')
+                                : (queuedQty > 0
+                                      ? 'Stock: $availableStock ($queuedQty held)'
+                                      : 'Stock: $availableStock')),
                       style: TextStyle(
                         fontSize: 12,
-                        color: isOutOfStock
-                            ? Colors.red
-                            : (queuedQty > 0
-                                  ? Colors.orange[800]
-                                  : Colors.green),
-                        fontWeight: queuedQty > 0
+                        color: isUnlimited
+                            ? AppColor.primary
+                            : (isOutOfStock
+                                  ? Colors.red
+                                  : (queuedQty > 0
+                                        ? Colors.orange[800]
+                                        : Colors.green)),
+                        fontWeight: isUnlimited || queuedQty > 0
                             ? FontWeight.bold
                             : FontWeight.normal,
                       ),
@@ -1979,6 +2009,7 @@ class BillingScreen extends StatelessWidget {
     BuildContext context, {
     String initialName = '',
   }) {
+    if (!appSettings.isQuickBillEnabled.value) return;
     final formKey = GlobalKey<FormState>();
     final nameController = TextEditingController(text: initialName);
     final priceController = TextEditingController();

@@ -209,14 +209,18 @@ class InvoiceGenerator extends StatelessWidget {
                                                 ),
                                               ),
                                               subtitle: Text(
-                                                'Qty: ${product.count} ${product.quantityType} × ₹${product.price.toStringAsFixed(2)}',
+                                                product.isUnlimitedStock
+                                                    ? 'Qty: ∞ Unlimited (${product.quantityType}) × ₹${product.price.toStringAsFixed(2)}'
+                                                    : 'Qty: ${product.count} ${product.quantityType} × ₹${product.price.toStringAsFixed(2)}',
                                                 style: GoogleFonts.poppins(
                                                   fontSize: 14,
                                                   color: AppColor.textSecondary,
                                                 ),
                                               ),
                                               trailing: Text(
-                                                '₹${product.totalPrice.toStringAsFixed(2)}',
+                                                product.isUnlimitedStock
+                                                    ? '—'
+                                                    : '₹${product.totalPrice.toStringAsFixed(2)}',
                                                 style: GoogleFonts.poppins(
                                                   fontWeight: FontWeight.bold,
                                                   fontSize: 16,

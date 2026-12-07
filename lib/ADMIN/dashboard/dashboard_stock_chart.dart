@@ -21,7 +21,9 @@ class DashboardStockSection extends StatelessWidget {
         );
       }
       
-      final lowStockItems = controller.productSales.where((p) => p.remainingQty < 10).toList();
+      final lowStockItems = controller.productSales
+          .where((p) => !p.isUnlimitedStock && p.remainingQty < 10)
+          .toList();
       final demandedProducts = controller.productSales.where((p) => p.soldQty > 0).toList();
       final topProducts = demandedProducts.take(5).toList();
 
@@ -115,7 +117,9 @@ class DashboardStockSection extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Remaining: ${product.remainingQty}',
+                  product.isUnlimitedStock
+                      ? 'Remaining: ∞ Unlimited'
+                      : 'Remaining: ${product.remainingQty}',
                   style: GoogleFonts.poppins(
                     color: AppColor.textSecondary,
                     fontSize: 12,

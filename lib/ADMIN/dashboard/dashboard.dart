@@ -15,6 +15,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:fine_foods/home/bills_analytics_widget.dart';
 import 'package:fine_foods/home/bills_analytics_controller.dart';
+import 'package:fine_foods/services/app_settings_controller.dart';
 
 class Dashboard extends StatelessWidget {
   const Dashboard({super.key});
@@ -175,6 +176,11 @@ class Dashboard extends StatelessWidget {
             // 🔹 Welcome & Status Header
             _buildWelcomeHeader(dateStr, analyticsController),
 
+            const SizedBox(height: 16),
+
+            // 🔹 Admin POS Feature Controls (Quick Bill toggle)
+            _buildPosFeatureControls(context),
+
             const SizedBox(height: 20),
 
             // 🔹 Quick Access Hub
@@ -319,6 +325,121 @@ class Dashboard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildPosFeatureControls(BuildContext context) {
+    final settings = Get.find<AppSettingsController>();
+    return Obx(() {
+      final enabled = settings.isQuickBillEnabled.value;
+      final updating = settings.isUpdatingQuickBill.value;
+
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColor.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: enabled
+                ? AppColor.primary.withValues(alpha: 0.45)
+                : AppColor.textSecondary.withValues(alpha: 0.14),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: (enabled ? AppColor.primary : AppColor.textSecondary)
+                    .withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.flash_on_rounded,
+                color: enabled ? AppColor.primary : AppColor.textSecondary,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        "Quick Item (Sales)",
+                        style: GoogleFonts.poppins(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColor.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (enabled ? AppColor.success : Colors.grey)
+                              .withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          enabled ? "Enabled" : "Disabled",
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: enabled
+                                ? AppColor.success
+                                : AppColor.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    "Enable or disable adding ad-hoc Quick Items (+ Quick Item) on the Sales billing screen",
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: AppColor.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            if (updating)
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColor.primary,
+                ),
+              )
+            else
+              Switch(
+                value: enabled,
+                activeThumbColor: AppColor.primary,
+                onChanged: (val) async {
+                  final ok = await settings.setQuickBillEnabled(val);
+                  if (!ok && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Failed to update Quick Bill setting'),
+                        backgroundColor: AppColor.error,
+                      ),
+                    );
+                  }
+                },
+              ),
+          ],
+        ),
+      );
+    });
   }
 
   Widget _buildQuickAccessSection(BuildContext context, List<_DashboardItem> items) {

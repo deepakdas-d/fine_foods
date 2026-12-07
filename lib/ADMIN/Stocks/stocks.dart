@@ -752,20 +752,22 @@ class Stocks extends StatelessWidget {
 
           Color borderColor = Colors.grey[800]!;
           Icon? statusIcon;
-          if (product.count == 0) {
-            borderColor = AppColor.error;
-            statusIcon = const Icon(
-              Icons.warning_amber_rounded,
-              color: AppColor.error,
-              size: 20,
-            );
-          } else if (product.count <= 5) {
-            borderColor = AppColor.warning;
-            statusIcon = const Icon(
-              Icons.error_outline,
-              color: AppColor.warning,
-              size: 20,
-            );
+          if (!product.isUnlimitedStock) {
+            if (product.count == 0) {
+              borderColor = AppColor.error;
+              statusIcon = const Icon(
+                Icons.warning_amber_rounded,
+                color: AppColor.error,
+                size: 20,
+              );
+            } else if (product.count <= 5) {
+              borderColor = AppColor.warning;
+              statusIcon = const Icon(
+                Icons.error_outline,
+                color: AppColor.warning,
+                size: 20,
+              );
+            }
           }
 
           return Card(
@@ -776,7 +778,7 @@ class Stocks extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(
                 color: borderColor,
-                width: product.count <= 5 ? 1.5 : 1.0,
+                width: !product.isUnlimitedStock && product.count <= 5 ? 1.5 : 1.0,
               ),
             ),
             elevation: 2,
@@ -808,19 +810,20 @@ class Stocks extends StatelessWidget {
                           ],
                         ),
                       ),
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        tooltip: 'Adjust Stock',
-                        icon: const Icon(
-                          Icons.add_shopping_cart,
-                          color: Colors.greenAccent,
-                          size: 22,
+                      if (!product.isUnlimitedStock)
+                        IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          tooltip: 'Adjust Stock',
+                          icon: const Icon(
+                            Icons.add_shopping_cart,
+                            color: Colors.greenAccent,
+                            size: 22,
+                          ),
+                          onPressed: () {
+                            _showRestockModal(context, controller, product);
+                          },
                         ),
-                        onPressed: () {
-                          _showRestockModal(context, controller, product);
-                        },
-                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -846,14 +849,18 @@ class Stocks extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            "${product.count} ${product.quantityType}",
+                            product.isUnlimitedStock
+                                ? "∞ Unlimited"
+                                : "${product.count} ${product.quantityType}",
                             style: GoogleFonts.poppins(
                               fontSize: 14,
-                              color: product.count == 0
-                                  ? AppColor.error
-                                  : (product.count <= 5
-                                      ? AppColor.warning
-                                      : AppColor.textPrimary),
+                              color: product.isUnlimitedStock
+                                  ? AppColor.primary
+                                  : (product.count == 0
+                                      ? AppColor.error
+                                      : (product.count <= 5
+                                          ? AppColor.warning
+                                          : AppColor.textPrimary)),
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -890,7 +897,9 @@ class Stocks extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            "₹${product.totalPrice.toStringAsFixed(2)}",
+                            product.isUnlimitedStock
+                                ? "—"
+                                : "₹${product.totalPrice.toStringAsFixed(2)}",
                             style: GoogleFonts.poppins(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -927,20 +936,22 @@ class StockDataSource extends DataTableSource {
 
     Color? rowColor;
     Icon? statusIcon;
-    if (product.count == 0) {
-      rowColor = AppColor.error.withValues(alpha: 0.1);
-      statusIcon = const Icon(
-        Icons.warning_amber_rounded,
-        color: AppColor.error,
-        size: 20,
-      );
-    } else if (product.count <= 5) {
-      rowColor = AppColor.warning.withValues(alpha: 0.1);
-      statusIcon = const Icon(
-        Icons.error_outline,
-        color: AppColor.warning,
-        size: 20,
-      );
+    if (!product.isUnlimitedStock) {
+      if (product.count == 0) {
+        rowColor = AppColor.error.withValues(alpha: 0.1);
+        statusIcon = const Icon(
+          Icons.warning_amber_rounded,
+          color: AppColor.error,
+          size: 20,
+        );
+      } else if (product.count <= 5) {
+        rowColor = AppColor.warning.withValues(alpha: 0.1);
+        statusIcon = const Icon(
+          Icons.error_outline,
+          color: AppColor.warning,
+          size: 20,
+        );
+      }
     }
 
     return DataRow.byIndex(
@@ -970,7 +981,7 @@ class StockDataSource extends DataTableSource {
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     color: AppColor.textPrimary,
-                    fontWeight: product.count <= 5
+                    fontWeight: !product.isUnlimitedStock && product.count <= 5
                         ? FontWeight.bold
                         : FontWeight.normal,
                   ),
@@ -991,17 +1002,21 @@ class StockDataSource extends DataTableSource {
         ),
         DataCell(
           Text(
-            product.count.toString(),
+            product.isUnlimitedStock
+                ? '∞ Unlimited'
+                : product.count.toString(),
             style: GoogleFonts.poppins(
               fontSize: 14,
-              fontWeight: product.count <= 5
+              fontWeight: product.isUnlimitedStock || product.count <= 5
                   ? FontWeight.bold
                   : FontWeight.normal,
-              color: product.count == 0
-                  ? AppColor.error
-                  : (product.count <= 5
-                      ? AppColor.warning
-                      : AppColor.textPrimary),
+              color: product.isUnlimitedStock
+                  ? AppColor.primary
+                  : (product.count == 0
+                      ? AppColor.error
+                      : (product.count <= 5
+                          ? AppColor.warning
+                          : AppColor.textPrimary)),
             ),
           ),
         ),
@@ -1025,7 +1040,9 @@ class StockDataSource extends DataTableSource {
         ),
         DataCell(
           Text(
-            product.totalPrice.toStringAsFixed(2),
+            product.isUnlimitedStock
+                ? '—'
+                : product.totalPrice.toStringAsFixed(2),
             style: GoogleFonts.poppins(
               fontSize: 14,
               fontWeight: FontWeight.bold,
@@ -1034,17 +1051,23 @@ class StockDataSource extends DataTableSource {
           ),
         ),
         DataCell(
-          IconButton(
-            tooltip: 'Adjust Stock',
-            icon: const Icon(
-              Icons.add_shopping_cart,
-              color: Colors.greenAccent,
-              size: 20,
-            ),
-            onPressed: () {
-              onRestock(context, product);
-            },
-          ),
+          product.isUnlimitedStock
+              ? const Icon(
+                  Icons.all_inclusive,
+                  color: AppColor.primary,
+                  size: 20,
+                )
+              : IconButton(
+                  tooltip: 'Adjust Stock',
+                  icon: const Icon(
+                    Icons.add_shopping_cart,
+                    color: Colors.greenAccent,
+                    size: 20,
+                  ),
+                  onPressed: () {
+                    onRestock(context, product);
+                  },
+                ),
         ),
       ],
     );

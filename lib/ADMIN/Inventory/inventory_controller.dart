@@ -28,7 +28,17 @@ class InventoryController extends GetxController {
   final productCountController = TextEditingController();
   final productIdController = TextEditingController();
   final productPriceController = TextEditingController();
+  static const List<String> availableQuantityTypes = [
+    'Nos',
+    'Meter',
+    'Page',
+    'Print',
+    'Service',
+    'Unlimited',
+  ];
+
   final quantityType = 'Nos'.obs; // Added quantityType observable
+  final isUnlimitedStock = false.obs;
   final cardDiscountExcluded = false.obs;
   final formKey = GlobalKey<FormState>();
 
@@ -186,6 +196,7 @@ class InventoryController extends GetxController {
     productPriceController.clear();
     productIdController.clear();
     quantityType.value = 'Nos'; // Reset to default
+    isUnlimitedStock.value = false;
     cardDiscountExcluded.value = false;
   }
 
@@ -212,6 +223,7 @@ class InventoryController extends GetxController {
   }
 
   String? validateNos(String? value) {
+    if (isUnlimitedStock.value) return null;
     if (value == null || value.isEmpty) return 'Quantity is required';
     if (!RegExp(r'^\d+$').hasMatch(value)) return 'Enter valid number';
     final numValue = int.tryParse(value);
@@ -233,7 +245,7 @@ class InventoryController extends GetxController {
 
   void addProduct() async {
     if (productNameController.text.isEmpty ||
-        productCountController.text.isEmpty ||
+        (!isUnlimitedStock.value && productCountController.text.isEmpty) ||
         productIdController.text.isEmpty ||
         productPriceController.text.isEmpty) {
       showToast('Please fill all fields', Colors.red);
@@ -269,11 +281,12 @@ class InventoryController extends GetxController {
         id: _uuid.v4(),
         name: productNameController.text,
         productId: productIdController.text,
-        count: int.parse(productCountController.text),
+        count: isUnlimitedStock.value ? 0 : int.parse(productCountController.text),
         price: double.parse(productPriceController.text),
         createdAt: DateTime.now().toString(),
         quantityType: quantityType.value,
         cardDiscountExcluded: cardDiscountExcluded.value,
+        isUnlimitedStock: isUnlimitedStock.value,
       );
 
       // Add to both products and inventory collections
@@ -297,7 +310,7 @@ class InventoryController extends GetxController {
 
   void updateProduct(String id) async {
     if (productNameController.text.isEmpty ||
-        productCountController.text.isEmpty ||
+        (!isUnlimitedStock.value && productCountController.text.isEmpty) ||
         productIdController.text.isEmpty ||
         productPriceController.text.isEmpty) {
       showToast('Please fill all fields', Colors.red);
@@ -329,11 +342,12 @@ class InventoryController extends GetxController {
         id: id,
         name: productNameController.text,
         productId: productIdController.text,
-        count: int.parse(productCountController.text),
+        count: isUnlimitedStock.value ? 0 : int.parse(productCountController.text),
         price: double.parse(productPriceController.text),
         createdAt: existingProduct.createdAt,
         quantityType: quantityType.value,
         cardDiscountExcluded: cardDiscountExcluded.value,
+        isUnlimitedStock: isUnlimitedStock.value,
       );
 
       await Future.wait([
@@ -405,6 +419,14 @@ class InventoryController extends GetxController {
 
       if (existingProduct == null) {
         showToast('Product not found', Colors.red);
+        return false;
+      }
+
+      if (existingProduct.isUnlimitedStock) {
+        showToast(
+          'Unlimited stock items do not require stock adjustments',
+          Colors.orange,
+        );
         return false;
       }
 

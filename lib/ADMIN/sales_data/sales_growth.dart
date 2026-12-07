@@ -136,15 +136,17 @@ class SalesGrowth extends StatelessWidget {
                       children: [
                         Expanded(flex: 3, child: Text(entry.name, style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600, color: AppColor.textPrimary))),
                         Expanded(flex: 2, child: Text(entry.soldQty.toString(), style: GoogleFonts.poppins(fontSize: 14, color: AppColor.textPrimary))),
-                        Expanded(flex: 2, child: Text(entry.inventoryQty.toString(), style: GoogleFonts.poppins(fontSize: 14, color: AppColor.textPrimary))),
+                        Expanded(flex: 2, child: Text(entry.isUnlimitedStock ? '∞' : entry.inventoryQty.toString(), style: GoogleFonts.poppins(fontSize: 14, color: AppColor.textPrimary))),
                         Expanded(
                           flex: 2, 
                           child: Text(
-                            entry.remainingQty.toString(), 
+                            entry.isUnlimitedStock ? '∞ Unlimited' : entry.remainingQty.toString(), 
                             style: GoogleFonts.poppins(
                               fontSize: 14, 
-                              color: entry.remainingQty < 10 ? AppColor.error : AppColor.textPrimary,
-                              fontWeight: entry.remainingQty < 10 ? FontWeight.bold : FontWeight.normal,
+                              color: entry.isUnlimitedStock
+                                  ? AppColor.primary
+                                  : (entry.remainingQty < 10 ? AppColor.error : AppColor.textPrimary),
+                              fontWeight: entry.isUnlimitedStock || entry.remainingQty < 10 ? FontWeight.bold : FontWeight.normal,
                             )
                           )
                         ),
@@ -234,7 +236,7 @@ class SalesGrowth extends StatelessWidget {
           }
         }
         final entry = controller.displayedProducts[index];
-        bool isLow = entry.remainingQty < 10;
+        bool isLow = !entry.isUnlimitedStock && entry.remainingQty < 10;
       
         return Card(
           color: AppColor.surface,
@@ -281,7 +283,7 @@ class SalesGrowth extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text("Total", style: GoogleFonts.poppins(fontSize: 12, color: AppColor.textSecondary)),
-                        Text("${entry.inventoryQty}", style: GoogleFonts.poppins(fontSize: 14, color: AppColor.textPrimary)),
+                        Text(entry.isUnlimitedStock ? "∞" : "${entry.inventoryQty}", style: GoogleFonts.poppins(fontSize: 14, color: AppColor.textPrimary)),
                       ],
                     ),
                     Column(
@@ -289,7 +291,7 @@ class SalesGrowth extends StatelessWidget {
                       children: [
                         Text("Remaining", style: GoogleFonts.poppins(fontSize: 12, color: AppColor.textSecondary)),
                         Text(
-                          "${entry.remainingQty}", 
+                          entry.isUnlimitedStock ? "∞ Unlimited" : "${entry.remainingQty}", 
                           style: GoogleFonts.poppins(
                             fontSize: 15, 
                             fontWeight: FontWeight.bold, 

@@ -99,15 +99,20 @@ class SalesGrowthController extends GetxController {
       final productsSnapshot = await _firestore.collection('products').get();
       final Map<String, int> remainingQtyById = {};
       final Map<String, String> nameById = {};
+      final Map<String, bool> unlimitedById = {};
 
       for (var doc in productsSnapshot.docs) {
         final data = doc.data();
         final productId = doc.id;
         final name = data['name'] ?? 'Unknown';
         final count = ((data['count'] ?? 0) as num).toInt();
+        final qtyType = data['quantityType']?.toString() ?? 'Nos';
+        final unlimited =
+            (data['isUnlimitedStock'] as bool?) ?? (qtyType == 'Unlimited');
         
         remainingQtyById[productId] = count;
         nameById[productId] = name;
+        unlimitedById[productId] = unlimited;
       }
 
       // 4️⃣ Merge into ProductSalesData
@@ -119,7 +124,9 @@ class SalesGrowthController extends GetxController {
         final name = nameById[productId] ?? bucketNameById[productId] ?? 'Unknown Product';
         final soldQty = soldQtyById[productId] ?? 0;
         final remainingQty = remainingQtyById[productId] ?? 0;
-        final inventoryQty = soldQty + remainingQty; // Total historically stocked
+        final isUnlimited =
+            unlimitedById[productId] ?? productId.startsWith('quick_');
+        final inventoryQty = isUnlimited ? soldQty : (soldQty + remainingQty);
 
         mergedList.add(
           ProductSalesData(
@@ -127,6 +134,7 @@ class SalesGrowthController extends GetxController {
             soldQty: soldQty,
             inventoryQty: inventoryQty,
             remainingQty: remainingQty,
+            isUnlimitedStock: isUnlimited,
           ),
         );
       }
@@ -153,11 +161,13 @@ class ProductSalesData {
   final int soldQty;
   final int inventoryQty;
   final int remainingQty;
+  final bool isUnlimitedStock;
 
   ProductSalesData({
     required this.name,
     required this.soldQty,
     required this.inventoryQty,
     required this.remainingQty,
+    this.isUnlimitedStock = false,
   });
 }

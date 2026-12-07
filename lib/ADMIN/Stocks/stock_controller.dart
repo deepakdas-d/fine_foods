@@ -238,6 +238,16 @@ class StockAvailabilityController extends GetxController {
         return false;
       }
 
+      if (existingProduct.isUnlimitedStock) {
+        Get.snackbar(
+          'Unlimited Stock',
+          'This item has undefined stock count and does not require adjustments',
+          backgroundColor: Colors.blue,
+          colorText: Colors.white,
+        );
+        return false;
+      }
+
       final newCount = existingProduct.count + quantityDelta;
       if (newCount < 0) {
         Get.snackbar(

@@ -601,9 +601,11 @@ class Inventory extends StatelessWidget {
     if (product != null) {
       controller.productNameController.text = product.name;
       controller.productIdController.text = product.productId;
-      controller.productCountController.text = product.count.toString();
+      controller.productCountController.text =
+          product.isUnlimitedStock ? '' : product.count.toString();
       controller.productPriceController.text = product.price.toString();
       controller.quantityType.value = product.quantityType;
+      controller.isUnlimitedStock.value = product.isUnlimitedStock;
       controller.cardDiscountExcluded.value = product.cardDiscountExcluded;
     } else {
       controller.clearForm();
@@ -751,15 +753,110 @@ class Inventory extends StatelessWidget {
                     key: controller.formKey,
                     child: Column(
                       children: [
+                        Obx(
+                          () => Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            decoration: BoxDecoration(
+                              color: controller.isUnlimitedStock.value
+                                  ? AppColor.primary.withValues(alpha: 0.1)
+                                  : AppColor.background,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: controller.isUnlimitedStock.value
+                                    ? AppColor.primary.withValues(alpha: 0.5)
+                                    : Colors.grey[700]!,
+                              ),
+                            ),
+                            child: SwitchListTile(
+                              title: Text(
+                                'Undefined / Unlimited Stock',
+                                style: GoogleFonts.poppins(
+                                  color: AppColor.textPrimary,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              subtitle: Text(
+                                'For items like A4, Print, or services without stock tracking',
+                                style: GoogleFonts.poppins(
+                                  color: AppColor.textSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              value: controller.isUnlimitedStock.value,
+                              onChanged: (val) {
+                                controller.isUnlimitedStock.value = val;
+                                if (val) {
+                                  controller.productCountController.clear();
+                                } else if (controller.quantityType.value ==
+                                    'Unlimited') {
+                                  controller.quantityType.value = 'Nos';
+                                }
+                              },
+                              activeThumbColor: AppColor.primary,
+                              dense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 2,
+                              ),
+                            ),
+                          ),
+                        ),
                         Row(
                           children: [
                             Expanded(
-                              child: buildTextFieldForNumber(
-                                context,
-                                'Quantity',
-                                validator: controller.validateNos,
-                                controller: controller.productCountController,
-                              ),
+                              child: Obx(() {
+                                if (controller.isUnlimitedStock.value) {
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: TextFormField(
+                                      enabled: false,
+                                      initialValue: 'Undefined (∞)',
+                                      style: GoogleFonts.poppins(
+                                        color: AppColor.primary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      decoration: InputDecoration(
+                                        labelText: 'Quantity',
+                                        labelStyle: GoogleFonts.poppins(
+                                          fontSize: 14,
+                                          color: AppColor.textSecondary,
+                                        ),
+                                        prefixIcon: const Icon(
+                                          Icons.all_inclusive,
+                                          size: 20,
+                                          color: AppColor.primary,
+                                        ),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 12,
+                                        ),
+                                        border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        disabledBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: AppColor.primary
+                                                .withValues(alpha: 0.4),
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        filled: true,
+                                        fillColor: AppColor.background,
+                                      ),
+                                    ),
+                                  );
+                                }
+                                return buildTextFieldForNumber(
+                                  context,
+                                  'Quantity',
+                                  validator: controller.validateNos,
+                                  controller: controller.productCountController,
+                                );
+                              }),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -776,8 +873,12 @@ class Inventory extends StatelessWidget {
                             ),
                           ],
                         ),
-                        Obx(
-                          () => DropdownButtonFormField<String>(
+                        Obx(() {
+                          final typeItems = <String>{
+                            ...InventoryController.availableQuantityTypes,
+                            controller.quantityType.value,
+                          }.toList();
+                          return DropdownButtonFormField<String>(
                             initialValue: controller.quantityType.value,
                             dropdownColor: AppColor.surface,
                             style: GoogleFonts.poppins(
@@ -804,7 +905,7 @@ class Inventory extends StatelessWidget {
                               filled: true,
                               fillColor: AppColor.background,
                             ),
-                            items: ['Nos', 'Meter'].map((String type) {
+                            items: typeItems.map((String type) {
                               return DropdownMenuItem<String>(
                                 value: type,
                                 child: Text(
@@ -819,10 +920,14 @@ class Inventory extends StatelessWidget {
                             onChanged: (value) {
                               if (value != null) {
                                 controller.quantityType.value = value;
+                                if (value == 'Unlimited') {
+                                  controller.isUnlimitedStock.value = true;
+                                  controller.productCountController.clear();
+                                }
                               }
                             },
-                          ),
-                        ),
+                          );
+                        }),
                         const SizedBox(height: 12),
                         Obx(
                           () => SwitchListTile(
@@ -831,6 +936,17 @@ class Inventory extends StatelessWidget {
                               style: GoogleFonts.poppins(
                                 color: AppColor.textSecondary,
                                 fontSize: 14,
+                              ),
+                            ),
+                            subtitle: Text(
+                              controller.cardDiscountExcluded.value
+                                  ? 'Card discount disabled for this item'
+                                  : 'Card & customer discounts enabled like other items',
+                              style: GoogleFonts.poppins(
+                                color: AppColor.textSecondary.withValues(
+                                  alpha: 0.75,
+                                ),
+                                fontSize: 11,
                               ),
                             ),
                             value: controller.cardDiscountExcluded.value,
@@ -1211,30 +1327,32 @@ class Inventory extends StatelessWidget {
                                 ),
                                 Row(
                                   children: [
-                                    IconButton(
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                      tooltip: 'Adjust Stock',
-                                      icon: const Icon(
-                                        Icons.add_shopping_cart,
-                                        color: Colors.greenAccent,
-                                        size: 22,
+                                    if (!product.isUnlimitedStock) ...[
+                                      IconButton(
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        tooltip: 'Adjust Stock',
+                                        icon: const Icon(
+                                          Icons.add_shopping_cart,
+                                          color: Colors.greenAccent,
+                                          size: 22,
+                                        ),
+                                        onPressed: () {
+                                          if (isSelectionMode) {
+                                            controller.toggleProductSelection(
+                                              product.id,
+                                            );
+                                          } else {
+                                            _showRestockModal(
+                                              context,
+                                              controller,
+                                              product,
+                                            );
+                                          }
+                                        },
                                       ),
-                                      onPressed: () {
-                                        if (isSelectionMode) {
-                                          controller.toggleProductSelection(
-                                            product.id,
-                                          );
-                                        } else {
-                                          _showRestockModal(
-                                            context,
-                                            controller,
-                                            product,
-                                          );
-                                        }
-                                      },
-                                    ),
-                                    const SizedBox(width: 10),
+                                      const SizedBox(width: 10),
+                                    ],
                                     IconButton(
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
@@ -1353,14 +1471,18 @@ class Inventory extends StatelessWidget {
                                         color: AppColor.textSecondary,
                                       ),
                                     ),
-                                    Text(
-                                      "${product.count} ${product.quantityType}",
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 14,
-                                        color: AppColor.textPrimary,
-                                        fontWeight: FontWeight.w600,
+                                      Text(
+                                        product.isUnlimitedStock
+                                            ? "∞ Unlimited"
+                                            : "${product.count} ${product.quantityType}",
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 14,
+                                          color: product.isUnlimitedStock
+                                              ? AppColor.primary
+                                              : AppColor.textPrimary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
-                                    ),
                                   ],
                                 ),
                                 Column(
@@ -1393,14 +1515,16 @@ class Inventory extends StatelessWidget {
                                         color: AppColor.textSecondary,
                                       ),
                                     ),
-                                    Text(
-                                      "₹${product.totalPrice.toStringAsFixed(2)}",
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColor.primary,
+                                      Text(
+                                        product.isUnlimitedStock
+                                            ? "—"
+                                            : "₹${product.totalPrice.toStringAsFixed(2)}",
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColor.primary,
+                                        ),
                                       ),
-                                    ),
                                   ],
                                 ),
                               ],
@@ -1521,10 +1645,17 @@ class ProductDataSource extends DataTableSource {
         DataCell(
           wrapWithListener(
             Text(
-              product.count.toString(),
+              product.isUnlimitedStock
+                  ? '∞ Unlimited'
+                  : product.count.toString(),
               style: GoogleFonts.poppins(
                 fontSize: 14,
-                color: AppColor.textPrimary,
+                fontWeight: product.isUnlimitedStock
+                    ? FontWeight.w600
+                    : FontWeight.normal,
+                color: product.isUnlimitedStock
+                    ? AppColor.primary
+                    : AppColor.textPrimary,
               ),
             ),
           ),
@@ -1554,7 +1685,9 @@ class ProductDataSource extends DataTableSource {
         DataCell(
           wrapWithListener(
             Text(
-              product.totalPrice.toStringAsFixed(2),
+              product.isUnlimitedStock
+                  ? '—'
+                  : product.totalPrice.toStringAsFixed(2),
               style: GoogleFonts.poppins(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
@@ -1568,21 +1701,22 @@ class ProductDataSource extends DataTableSource {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  tooltip: 'Adjust Stock',
-                  icon: const Icon(
-                    Icons.add_shopping_cart,
-                    color: Colors.greenAccent,
-                    size: 20,
+                if (!product.isUnlimitedStock)
+                  IconButton(
+                    tooltip: 'Adjust Stock',
+                    icon: const Icon(
+                      Icons.add_shopping_cart,
+                      color: Colors.greenAccent,
+                      size: 20,
+                    ),
+                    onPressed: () {
+                      if (controller.isSelectionMode.value) {
+                        _toggleSelection(product.id);
+                      } else {
+                        onRestock(context, product);
+                      }
+                    },
                   ),
-                  onPressed: () {
-                    if (controller.isSelectionMode.value) {
-                      _toggleSelection(product.id);
-                    } else {
-                      onRestock(context, product);
-                    }
-                  },
-                ),
                 IconButton(
                   icon: const Icon(
                     Icons.edit_outlined,

@@ -6,6 +6,7 @@ import 'package:fine_foods/firebase_options.dart';
 import 'package:fine_foods/home/printer_controller.dart';
 import 'package:fine_foods/widgets/desktop_nav_controller.dart';
 import 'package:fine_foods/ADMIN/Auth/auth_controller.dart';
+import 'package:fine_foods/services/app_settings_controller.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -48,6 +49,7 @@ class MyApp extends StatelessWidget {
           Get.put(PrinterController(), permanent: true);
         }
         Get.put(AuthController(), permanent: true);
+        Get.put(AppSettingsController(), permanent: true);
         Get.lazyPut(() => DesktopNavController());
       }),
       title: 'FINE FOODS',

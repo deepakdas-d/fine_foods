@@ -9,6 +9,7 @@ class Product {
   final String createdAt;
   final String quantityType;
   final bool cardDiscountExcluded;
+  final bool isUnlimitedStock;
 
   Product({
     required this.id,
@@ -19,6 +20,7 @@ class Product {
     required this.createdAt,
     required this.quantityType,
     this.cardDiscountExcluded = false,
+    this.isUnlimitedStock = false,
   });
 
   // ------------------ Firestore → Map ------------------
@@ -27,32 +29,38 @@ class Product {
       'id': id,
       'name': name,
       'productId': productId,
-      'count': count,
+      'count': isUnlimitedStock ? 0 : count,
       'price': price,
-      'totalPrice': count * price,
+      'totalPrice': isUnlimitedStock ? 0.0 : count * price,
       'createdAt': createdAt,
       'quantityType': quantityType,
       'cardDiscountExcluded': cardDiscountExcluded,
+      'isUnlimitedStock': isUnlimitedStock,
     };
   }
 
   // ------------------ Map → Product ------------------
   factory Product.fromMap(Map<String, dynamic> map) {
+    final qtyType = map['quantityType']?.toString() ?? 'Nos';
+    final unlimited = (map['isUnlimitedStock'] as bool?) ?? (qtyType == 'Unlimited');
     return Product(
       id: map['id'],
       name: map['name'],
       productId: map['productId'] ?? '',
-      count: (map['count'] as num).toInt(),
+      count: (map['count'] as num?)?.toInt() ?? 0,
       price: (map['price'] as num).toDouble(),
       createdAt: map['createdAt']?.toString() ?? '',
-      quantityType: map['quantityType'] ?? 'Nos',
+      quantityType: qtyType,
       cardDiscountExcluded: map['cardDiscountExcluded'] ?? false,
+      isUnlimitedStock: unlimited,
     );
   }
 
   // ------------------ Firestore → Product ------------------
   factory Product.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
+    final qtyType = data['quantityType']?.toString() ?? 'Nos';
+    final unlimited = (data['isUnlimitedStock'] as bool?) ?? (qtyType == 'Unlimited');
     return Product(
       id: doc.id,
       name: data['name'] ?? '',
@@ -60,8 +68,9 @@ class Product {
       count: (data['count'] as num?)?.toInt() ?? 0,
       price: (data['price'] as num?)?.toDouble() ?? 0.0,
       createdAt: data['createdAt']?.toString() ?? '',
-      quantityType: data['quantityType'] ?? 'Nos',
+      quantityType: qtyType,
       cardDiscountExcluded: data['cardDiscountExcluded'] ?? false,
+      isUnlimitedStock: unlimited,
     );
   }
 
@@ -75,6 +84,7 @@ class Product {
     String? createdAt,
     String? quantityType,
     bool? cardDiscountExcluded,
+    bool? isUnlimitedStock,
   }) {
     return Product(
       id: id ?? this.id,
@@ -85,11 +95,12 @@ class Product {
       createdAt: createdAt ?? this.createdAt,
       quantityType: quantityType ?? this.quantityType,
       cardDiscountExcluded: cardDiscountExcluded ?? this.cardDiscountExcluded,
+      isUnlimitedStock: isUnlimitedStock ?? this.isUnlimitedStock,
     );
   }
 
   // ------------------ Helper ------------------
-  double get totalPrice => count * price;
+  double get totalPrice => isUnlimitedStock ? 0.0 : count * price;
 
   @override
   bool operator ==(Object other) =>

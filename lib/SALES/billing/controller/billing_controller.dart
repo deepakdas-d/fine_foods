@@ -259,7 +259,9 @@ class BillingController extends GetxController {
   }
 
   int getAvailableStock(Product product) {
-    if (product.id.startsWith('quick_')) return 999;
+    if (product.id.startsWith('quick_') || product.isUnlimitedStock) {
+      return 999999;
+    }
     final queuedQty = getQueuedQuantity(product.id);
     final available = product.count - queuedQty;
     return available < 0 ? 0 : available;
@@ -444,7 +446,7 @@ class BillingController extends GetxController {
       for (var entry in bill.selectedProducts.entries) {
         if (!entry.key.startsWith('quick_')) {
           final p = getProductById(entry.key);
-          if (p != null && p.count < entry.value) {
+          if (p != null && !p.isUnlimitedStock && p.count < entry.value) {
             depletedItems.add('${p.name} (Available: ${p.count}, In Cart: ${entry.value})');
           }
         }
@@ -734,7 +736,9 @@ class BillingController extends GetxController {
     for (var entry in selectedProducts.entries) {
       if (!entry.key.startsWith('quick_')) {
         final product = getProductById(entry.key);
-        if (product != null && product.count < entry.value) {
+        if (product != null &&
+            !product.isUnlimitedStock &&
+            product.count < entry.value) {
           Get.snackbar(
             'Insufficient Stock',
             'Cannot generate invoice: "${product.name}" only has ${product.count} in stock (requested ${entry.value}).',
@@ -841,20 +845,21 @@ class BillingController extends GetxController {
       // Save bill
       batch.set(_firestore.collection('bills').doc(billId), billData);
 
-      // Update stock (skip quick items — they don't exist in Firestore)
+      // Update stock (skip quick items and unlimited stock items)
       for (var entry in selectedProducts.entries) {
         final product = getProductById(entry.key);
         if (product == null) continue;
 
-        // Quick items are ad-hoc and have no Firestore document
-        if (!entry.key.startsWith('quick_')) {
-          batch.update(_firestore.collection('products').doc(product.id), {
-            'count': FieldValue.increment(-entry.value),
-          });
-          batch.update(_firestore.collection('inventory').doc(product.id), {
-            'count': FieldValue.increment(-entry.value),
-          });
+        if (entry.key.startsWith('quick_') || product.isUnlimitedStock) {
+          continue;
         }
+
+        batch.update(_firestore.collection('products').doc(product.id), {
+          'count': FieldValue.increment(-entry.value),
+        });
+        batch.update(_firestore.collection('inventory').doc(product.id), {
+          'count': FieldValue.increment(-entry.value),
+        });
 
         final prodIdx = products.indexWhere((p) => p.id == product.id);
         if (prodIdx != -1) {
